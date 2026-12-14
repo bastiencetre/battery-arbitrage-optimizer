@@ -1,0 +1,78 @@
+# Battery arbitrage on the German and French day-ahead markets
+
+How much can a grid battery earn by buying power when it is cheap and selling it when it is expensive, and how much of that value survives when you have to **forecast** tomorrow's prices instead of knowing them?
+
+A 1 MW / 2 MWh battery is optimised day by day with a **linear programme** and settled at the real day-ahead prices for 2019–2026. Three strategies are compared:
+
+| strategy | schedule built on | role |
+|---|---|---|
+| Perfect foresight | the actual prices of the day | theoretical maximum |
+| Persistence | yesterday's prices | naive benchmark |
+| ML forecast | gradient-boosting forecast trained walk-forward | realistic strategy |
+
+## Key results
+
+![revenue](figures/revenue_by_year.png)
+
+Revenue per MW of battery (EUR/MW/year, day-ahead only):
+
+| | 2023 | 2024 | 2025 | 2026 (Jan–Nov) |
+|---|---|---|---|---|
+| **DE** perfect foresight | 54,277 | 65,671 | 74,517 | 85,136 |
+| DE ML forecast | 44,445 (82%) | 56,659 (86%) | 65,480 (88%) | 75,819 (89%) |
+| DE persistence | 40,423 (74%) | 51,499 (78%) | 60,848 (82%) | 71,034 (83%) |
+| **FR** perfect foresight | 45,105 | 44,409 | 53,619 | 76,435 |
+| FR ML forecast | 35,340 (78%) | 35,095 (79%) | 44,408 (83%) | 66,315 (87%) |
+| FR persistence | 31,783 (70%) | 30,354 (68%) | 39,807 (74%) | 61,656 (81%) |
+
+(% = share of the perfect-foresight value captured)
+
+1. **Arbitrage value has grown with solar.** German perfect-foresight revenue rose from about EUR 12k/MW in 2019 to about EUR 75k/MW in 2025. The spread between the midday solar trough and the evening peak widened. 2022 (EUR 105k) was a one-off due to the gas crisis and extreme price levels.
+2. **The forecast is worth money.** The ML schedule captures 78–89% of the theoretical value against 68–83% for the naive one. That is about EUR 4–5k more per MW per year in both countries, or roughly EUR 0.4–0.5m a year on a 100 MW portfolio.
+3. **The daily shape is increasingly predictable.** Even the naive strategy keeps improving (74% → 83% in Germany), because the solar-driven "charge at noon, discharge in the evening" pattern now repeats almost every day.
+4. **A small error in price level can still give the right schedule.** The ML forecast only cuts the hourly error modestly (MAE 25.3 vs 28.5 EUR/MWh in Germany, 2023+). The battery only needs the *ranking* of hours to be right, not the exact price.
+
+![example day](figures/example_day_DE.png)
+
+## The optimisation
+
+For each day, with hourly prices p_t, charge c_t, discharge d_t and state of charge s_t:
+
+```
+maximise   Σ p_t (d_t − c_t) − k · Σ d_t                (k = EUR 5/MWh degradation cost)
+subject to s_t = s_{t−1} + η·c_t − d_t/η                (η = √0.88, i.e. 88% round trip)
+           0 ≤ c_t, d_t ≤ 1 MW,   0 ≤ s_t ≤ 2 MWh
+           s_0 = s_24 = 1 MWh                           (same state of charge every midnight)
+           Σ d_t ≤ 1.5 × 2 MWh                          (cycle limit)
+```
+
+Solved with `scipy.optimize.linprog` (HiGHS). About 3,000 days per country take a few seconds.
+
+## The forecast (and how leakage is avoided)
+
+The day-ahead auction for day D closes at **noon on D−1**. At that moment the prices of D−1 are known (they were set the day before), but nothing about day D is. Features are therefore limited to:
+
+- prices of the same hour on D−1, D−2 and D−7,
+- the mean, min and max of D−1 and the mean of D−7,
+- hour, day of week and month.
+
+Model: `HistGradientBoostingRegressor`, trained **walk-forward** (train on all years before Y, test on Y) for Y = 2023 … 2026.
+
+## Limits and next steps
+
+- Day-ahead only. A real battery stacks revenues: intraday, balancing (aFRR/FCR) and capacity. Day-ahead arbitrage is a lower bound.
+- Hourly resolution. Since 1 Oct 2025 the day-ahead market runs in 15-minute products. Averaging them to the hour understates the 2025–2026 spreads.
+- Price taker. The battery does not move prices, which is fine at 1 MW but not for a large fleet.
+- Linear degradation cost and a single round-trip efficiency.
+- Natural next features: the published day-ahead wind, solar and load forecasts (ENTSO-E) and TTF and EUA prices, all known before the auction.
+
+## Run it
+
+```bash
+pip install -r requirements.txt
+python run.py
+```
+
+## Data
+
+[Energy-Charts](https://www.energy-charts.info) API by Fraunhofer ISE (Bundesnetzagentur | SMARD.de, ENTSO-E), licensed CC BY 4.0.
