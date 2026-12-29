@@ -50,7 +50,7 @@ Solved with `scipy.optimize.linprog` (HiGHS). About 3,000 days per country take 
 
 ## The forecast (and how leakage is avoided)
 
-The day-ahead auction for day D closes at **noon on D−1**. At that moment the prices of D−1 are known (they were set the day before), but nothing about day D is. Features are therefore limited to:
+The day-ahead auction for day D closes at **noon on D−1**. At that moment the prices of D−1 are known (they were set the day before), but the prices of day D are not. Features are therefore limited to:
 
 - prices of the same hour on D−1, D−2 and D−7,
 - the mean, min and max of D−1 and the mean of D−7,
@@ -64,7 +64,10 @@ Model: `HistGradientBoostingRegressor`, trained **walk-forward** (train on all y
 - Hourly resolution. Since 1 Oct 2025 the day-ahead market runs in 15-minute products. Averaging them to the hour understates the 2025–2026 spreads.
 - Price taker. The battery does not move prices, which is fine at 1 MW but not for a large fleet.
 - Linear degradation cost and a single round-trip efficiency.
-- Natural next features: the published day-ahead wind, solar and load forecasts (ENTSO-E) and TTF and EUA prices, all known before the auction.
+- Fundamentals are not used yet, and they are not all available in time:
+  - **Load**: the day-ahead forecast must be published at least two hours before the auction closes ([Regulation (EU) 543/2013](https://eur-lex.europa.eu/eli/reg/2013/543/oj), art. 6), so it is the natural next feature. It can be revised afterwards, so an archived value is not always the one known at noon.
+  - **Wind and solar**: the forecasts are only due by 18:00 on D−1 (art. 14), after the auction, and are then updated intraday. Using the archived series could leak information. They would need forecasts with an issue time before noon, such as archived weather-model runs.
+  - **TTF and EUA**: the last settlement known at noon on D−1 is that of the previous trading day, not of D−1 itself.
 
 ## Run it
 
