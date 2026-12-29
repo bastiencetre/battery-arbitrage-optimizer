@@ -34,6 +34,25 @@ Revenue per MW of battery (EUR/MW/year, day-ahead only):
 
 ![example day](figures/example_day_DE.png)
 
+## Risk: how the revenue is spread
+
+Same days for all strategies, January 2023 to November 2026, EUR per MW. Gains are net of the EUR 5/MWh degradation cost but before investment and fixed costs, so a "losing" day or month is one where trading alone lost money.
+
+| | average month | worst month | losing months | losing days | worst day |
+|---|---|---|---|---|---|
+| **DE** perfect foresight | 5,949 | 1,890 (Feb 2024) | 0 of 47 | 0% | 1 |
+| DE ML forecast | 5,122 | 1,166 (Jan 2024) | 0 of 47 | 2.2% | −26 |
+| DE persistence | 4,762 | 1,024 (Feb 2024) | 0 of 47 | 3.6% | −69 |
+| **FR** perfect foresight | 4,672 | 1,844 (Feb 2024) | 0 of 47 | 0% | 8 |
+| FR ML forecast | 3,864 | 1,281 (Dec 2025) | 0 of 47 | 1.1% | −20 |
+| FR persistence | 3,481 | 1,038 (Dec 2025) | 0 of 47 | 3.1% | −70 |
+
+![monthly revenue](figures/revenue_by_month.png)
+
+- **The risk is a weak month, not a trading loss.** No month is negative, but with a forecast or with persistence the worst one brings in only a quarter to a third of the average. All the worst months fall between December and February.
+- **The forecast helps on the bad days too.** It has fewer losing days than persistence, and its worst day is much milder.
+- **Even perfect foresight has weak months** (EUR 1.8–1.9k), because the price spread itself is small. A better forecast cannot remove that part of the risk.
+
 ## The optimisation
 
 For each day, with hourly prices p_t, charge c_t, discharge d_t and state of charge s_t:
@@ -80,7 +99,7 @@ pip install -r requirements.txt
 python run.py
 ```
 
-Tests run offline on synthetic prices: battery constraints, perfect foresight never beaten on the same objective, and no price from day D or later in the forecast of day D.
+Tests run offline on synthetic prices: battery constraints, perfect foresight never beaten on the same objective, no price from day D or later in the forecast of day D, and risk measures checked by hand.
 
 ```bash
 pip install pytest

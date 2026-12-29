@@ -16,6 +16,14 @@ Battery: Battery(power_mw=1.0, energy_mwh=2.0, round_trip=0.88, deg_cost=5.0, ma
 
 Forecast error on 2023+ (EUR/MWh): MAE persistence = 28.5, MAE ML = 25.2
 
+Risk, Jan 2023 to Nov 2026, 1426 days:
+
+| strategy | average month (EUR/MW) | worst month (EUR/MW) | losing months | losing days | worst day (EUR/MW) |
+|---|---|---|---|---|---|
+| Perfect foresight | 5,949 | 1,890 (2024-02) | 0 | 0.0% | 1 (2025-10-04) |
+| ML forecast | 5,122 | 1,166 (2024-01) | 0 | 2.2% | -26 (2024-01-13) |
+| Persistence | 4,762 | 1,024 (2024-02) | 0 | 3.6% | -69 (2026-11-16) |
+
 ## FR
 | year | perfect (EUR/MW) | ML (EUR/MW) | persistence (EUR/MW) | ML capture | persistence capture |
 |---|---|---|---|---|---|
@@ -29,3 +37,11 @@ Forecast error on 2023+ (EUR/MWh): MAE persistence = 28.5, MAE ML = 25.2
 | 2026 (to Nov) | 76,435 | 66,274 | 61,656 | 87% | 81% |
 
 Forecast error on 2023+ (EUR/MWh): MAE persistence = 23.2, MAE ML = 21.4
+
+Risk, Jan 2023 to Nov 2026, 1425 days:
+
+| strategy | average month (EUR/MW) | worst month (EUR/MW) | losing months | losing days | worst day (EUR/MW) |
+|---|---|---|---|---|---|
+| Perfect foresight | 4,672 | 1,844 (2024-02) | 0 | 0.0% | 8 (2023-12-24) |
+| ML forecast | 3,864 | 1,281 (2025-12) | 0 | 1.1% | -20 (2024-04-16) |
+| Persistence | 3,481 | 1,038 (2025-12) | 0 | 3.1% | -70 (2026-11-23) |

@@ -18,11 +18,13 @@ import pandas as pd
 from src.data import hourly_prices
 from src.forecast import daily_matrix, lagged, mae, walk_forward
 from src.optimizer import Battery, revenue, schedule
+from src.risk import common_days, monthly_gain, risk_table
 
 OUT = Path(__file__).resolve().parent
 FIG = OUT / "figures"; FIG.mkdir(exist_ok=True)
 plt.rcParams.update({"figure.dpi": 130, "axes.spines.top": False, "axes.spines.right": False, "font.size": 10})
 FIRST_TEST_YEAR = 2023
+STRATEGIES = {"perfect": "Perfect foresight", "ml": "ML forecast", "persistence": "Persistence"}
 
 
 def run_zone(zone: str, bat: Battery):
@@ -52,11 +54,13 @@ def run_zone(zone: str, bat: Battery):
 
 def main():
     bat = Battery()
-    results = {}
+    results, gains = {}, {}
     for zone in ["DE", "FR"]:
         print(f"Running {zone}…")
         results[zone] = run_zone(zone, bat)
         results[zone][2].round(0).to_csv(OUT / f"results_yearly_{zone}.csv")
+        gains[zone] = common_days(results[zone][1], list(STRATEGIES), FIRST_TEST_YEAR)
+        monthly_gain(gains[zone]).round(0).to_csv(OUT / f"results_monthly_{zone}.csv", index_label="month")
 
     # Figure 1: revenue per year and strategy (EUR per MW of battery)
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), sharey=True)
@@ -89,6 +93,21 @@ def main():
     ax2.legend(frameon=False, fontsize=8, loc="lower left")
     fig.tight_layout(); fig.savefig(FIG / "example_day_DE.png"); plt.close(fig)
 
+    # Figure 3: revenue month by month over the test years, ML strategy against the upper bound
+    fig, axes = plt.subplots(2, 1, figsize=(10, 5.2), sharex=True, sharey=True)
+    for ax, (zone, g) in zip(axes, gains.items()):
+        monthly = monthly_gain(g) / bat.power_mw / 1000
+        x = np.arange(len(monthly)); worst = int(monthly["ml"].argmin())
+        ax.bar(x, monthly["ml"], width=0.8, color="#2e8b57", label="ML forecast")
+        ax.step(x, monthly["perfect"], where="mid", color="#1f4e79", lw=1.3, label="Perfect foresight")
+        ax.annotate(f"worst month: {monthly['ml'].iloc[worst]:.1f}k", (worst, monthly["ml"].iloc[worst]),
+                    xytext=(worst, 9.5), ha="center", fontsize=8, arrowprops={"arrowstyle": "-", "lw": 0.8})
+        ax.set_title(f"{zone}: monthly day-ahead revenue"); ax.set_ylabel("k EUR per MW")
+        ticks = [i for i, p in enumerate(monthly.index) if p.month in (1, 7)]
+        ax.set_xticks(ticks); ax.set_xticklabels([f"{monthly.index[i].to_timestamp():%b %Y}" for i in ticks], fontsize=8)
+    axes[0].legend(frameon=False, fontsize=8, loc="upper left")
+    fig.tight_layout(); fig.savefig(FIG / "revenue_by_month.png"); plt.close(fig)
+
     # Summary
     lines = ["# Results summary", "", f"Battery: {bat}", ""]
     for zone, (_, daily, yearly, errors) in results.items():
@@ -101,6 +120,14 @@ def main():
             ylab = f"{y} (to {daily.index.max():%b})" if y == daily.index.max().year and daily.index.max().month < 12 else y
             lines.append(f"| {ylab} | {r['perfect']:,.0f} | {ml} | {r['persistence']:,.0f} | {cap_ml} | {r['persistence'] / r['perfect']:.0%} |")
         lines.append(f"\nForecast error on {FIRST_TEST_YEAR}+ (EUR/MWh): " + ", ".join(f"{k} = {v:.1f}" for k, v in errors.items()) + "\n")
+        g = gains[zone]
+        lines.append(f"Risk, {g.index.min():%b %Y} to {g.index.max():%b %Y}, {len(g)} days:\n")
+        lines.append("| strategy | average month (EUR/MW) | worst month (EUR/MW) | losing months | losing days | worst day (EUR/MW) |")
+        lines.append("|---|---|---|---|---|---|")
+        for name, r in risk_table(g).iterrows():
+            lines.append(f"| {STRATEGIES[name]} | {r['mean_month']:,.0f} | {r['worst_month_gain']:,.0f} ({r['worst_month']}) "
+                         f"| {r['losing_months']} | {r['losing_days']:.1%} | {r['worst_day_gain']:,.0f} ({r['worst_day']}) |")
+        lines.append("")
     (OUT / "results_summary.md").write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))
 
