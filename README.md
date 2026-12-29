@@ -19,18 +19,18 @@ Revenue per MW of battery (EUR/MW/year, day-ahead only):
 | | 2023 | 2024 | 2025 | 2026 (Jan–Nov) |
 |---|---|---|---|---|
 | **DE** perfect foresight | 54,277 | 65,671 | 74,517 | 85,136 |
-| DE ML forecast | 44,445 (82%) | 56,659 (86%) | 65,480 (88%) | 75,819 (89%) |
+| DE ML forecast | 44,362 (82%) | 56,463 (86%) | 64,810 (87%) | 75,106 (88%) |
 | DE persistence | 40,423 (74%) | 51,499 (78%) | 60,848 (82%) | 71,034 (83%) |
 | **FR** perfect foresight | 45,105 | 44,409 | 53,619 | 76,435 |
-| FR ML forecast | 35,340 (78%) | 35,095 (79%) | 44,408 (83%) | 66,315 (87%) |
+| FR ML forecast | 35,806 (79%) | 35,313 (80%) | 44,237 (83%) | 66,274 (87%) |
 | FR persistence | 31,783 (70%) | 30,354 (68%) | 39,807 (74%) | 61,656 (81%) |
 
 (% = share of the perfect-foresight value captured)
 
 1. **Arbitrage value has grown with solar.** German perfect-foresight revenue rose from about EUR 12k/MW in 2019 to about EUR 75k/MW in 2025. The spread between the midday solar trough and the evening peak widened. 2022 (EUR 105k) was a one-off due to the gas crisis and extreme price levels.
-2. **The forecast is worth money.** The ML schedule captures 78–89% of the theoretical value against 68–83% for the naive one. That is about EUR 4–5k more per MW per year in both countries, or roughly EUR 0.4–0.5m a year on a 100 MW portfolio.
+2. **The forecast is worth money.** The ML schedule captures 79–88% of the theoretical value against 68–83% for the naive one. That is about EUR 4–5k more per MW per year in both countries, or roughly EUR 0.4–0.5m a year on a 100 MW portfolio.
 3. **The daily shape is increasingly predictable.** Even the naive strategy keeps improving (74% → 83% in Germany), because the solar-driven "charge at noon, discharge in the evening" pattern now repeats almost every day.
-4. **A small error in price level can still give the right schedule.** The ML forecast only cuts the hourly error modestly (MAE 25.3 vs 28.5 EUR/MWh in Germany, 2023+). The battery only needs the *ranking* of hours to be right, not the exact price.
+4. **A small error in price level can still give the right schedule.** The ML forecast only cuts the hourly error modestly (MAE 25.2 vs 28.5 EUR/MWh in Germany, 2023+). The battery only needs the *ranking* of hours to be right, not the exact price.
 
 ![example day](figures/example_day_DE.png)
 
@@ -56,7 +56,11 @@ The day-ahead auction for day D closes at **noon on D−1**. At that moment the 
 - the mean, min and max of D−1 and the mean of D−7,
 - hour, day of week and month.
 
+D−k means calendar days. Days without 24 distinct hourly prices (spring clock change, one gap in the French data) are not traded, and when one of them is needed as D−k, the last complete day before it is used.
+
 Model: `HistGradientBoostingRegressor`, trained **walk-forward** (train on all years before Y, test on Y) for Y = 2023 … 2026.
+
+The figures above were produced with scikit-learn 1.10.0. The ML revenue of a given year moves by about 1%, and by up to 2–3% in the runs checked, with the scikit-learn version or the random seed. Smaller differences between two models should not be read as progress.
 
 ## Limits and next steps
 

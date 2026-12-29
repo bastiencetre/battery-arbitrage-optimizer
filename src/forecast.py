@@ -21,14 +21,23 @@ def daily_matrix(prices: pd.Series) -> pd.DataFrame:
     return m.dropna()
 
 
+def lagged(m: pd.DataFrame, days: int) -> pd.DataFrame:
+    """Prices of calendar day D - days, for each day D of m.
+
+    A day missing from m (spring clock change, gap in the source) is replaced by the last complete day before it,
+    so nothing later than D - days is ever used.
+    """
+    return m.asfreq("D").ffill().shift(days).reindex(m.index)
+
+
 def features(m: pd.DataFrame) -> pd.DataFrame:
     """Long table: one row per (day, hour) with features known at D-1 noon and the target price."""
     rows = []
-    lag1, lag2, lag7 = m.shift(1), m.shift(2), m.shift(7)
+    lag1, lag2, lag7 = lagged(m, 1), lagged(m, 2), lagged(m, 7)
     for h in m.columns:
         f = pd.DataFrame(index=m.index)
         f["hour"] = h
-        f["dow"] = m.index.dayofweek
+        f["dow"] = m.index.day_of_week
         f["month"] = m.index.month
         f["p_d1"] = lag1[h]
         f["p_d2"] = lag2[h]
@@ -40,7 +49,7 @@ def features(m: pd.DataFrame) -> pd.DataFrame:
         f["target"] = m[h]
         rows.append(f)
     out = pd.concat(rows).dropna()
-    return out.sort_index()
+    return out.sort_index(kind="stable")  # same row order, hence same model, whatever the pandas version
 
 
 def walk_forward(m: pd.DataFrame, first_test_year: int = 2023) -> pd.DataFrame:

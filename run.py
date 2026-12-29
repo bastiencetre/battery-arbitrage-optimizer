@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from src.data import hourly_prices
-from src.forecast import daily_matrix, mae, walk_forward
+from src.forecast import daily_matrix, lagged, mae, walk_forward
 from src.optimizer import Battery, revenue, schedule
 
 OUT = Path(__file__).resolve().parent
@@ -28,7 +28,7 @@ FIRST_TEST_YEAR = 2023
 def run_zone(zone: str, bat: Battery):
     m = daily_matrix(hourly_prices(zone))
     ml = walk_forward(m, FIRST_TEST_YEAR)
-    persist = m.shift(1)
+    persist = lagged(m, 1)
     rows = []
     for day in m.index:
         actual = m.loc[day].values
