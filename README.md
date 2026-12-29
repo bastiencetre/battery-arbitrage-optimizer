@@ -76,6 +76,13 @@ pip install -r requirements.txt
 python run.py
 ```
 
+Tests run offline on synthetic prices: battery constraints, perfect foresight never beaten on the same objective, and no price from day D or later in the forecast of day D.
+
+```bash
+pip install pytest
+pytest -q
+```
+
 ## Data
 
 [Energy-Charts](https://www.energy-charts.info) API by Fraunhofer ISE (Bundesnetzagentur | SMARD.de, ENTSO-E), licensed CC BY 4.0.
